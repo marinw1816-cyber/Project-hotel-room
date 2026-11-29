@@ -26,7 +26,7 @@ Plan vs. reality:
 - First plan: Seungheon reviews step 1, Marin reviews step 3. To save time we changed it on 23.11.: Marin reviewed step 1, because he needed his own Jenkins for step 2 anyway.
 - Step 1: PR #63, Marin tested it on his own Jenkins (Windows), approved and merged it on 24.11.
 - Step 2: PR #64, Patrick tested it on his own Jenkins (Mac), approved and merged it on 24.11.
-- Step 3: [FILL IN]
+- Step 3: PR #71, opened on 29.11. after my red and green builds on my own Jenkins (Windows). [FILL IN: Patrick's test, approve and merge]
 
 ## 3. Our Jenkinsfile
 Declarative pipeline (`pipeline`, `agent`, `options`, `parameters`, `environment`, `triggers`, `stages`, `post`), like in the course.
@@ -43,7 +43,13 @@ Declarative pipeline (`pipeline`, `agent`, `options`, `parameters`, `environment
   - Build and Test run in a Docker agent `maven:3.9.6-eclipse-temurin-21` with `reuseNode true` (same workspace). The Maven repository is in the workspace (`-Dmaven.repo.local=$WORKSPACE/.m2/repository`), because the user `jenkins` can't write to `/root`.
   - **Docker Build**: `docker.build("hotel-app:<build number>", 'hotel-app')` from the Docker Pipeline plugin, uses `hotel-app/Dockerfile`. Then the same image also gets the tag `latest`.
   - **Docker Push**: only when `PUSH_IMAGE` is ticked (`when`). User and access token come from the Jenkins credentials `dockerhub` with `withCredentials`, login with `--password-stdin`, push of the build number tag and `latest`, `docker logout` in `post`.
-  - [FILL IN Seungheon: Integration test stage]
+  - **Integration Test**: starts the image of this build (`hotel-app:<build number>`) together with MariaDB and tests the room API. The stage is before Docker Push, so only a tested image can be pushed.
+    - The stage sets `COMPOSE_PROJECT_NAME = hotel-ci` and `COMPOSE_FILE = docker-compose.yml:docker-compose.ci.yml`. The override file uses the image of this build and removes the ports, so our local stack `hotel-compose` and port 8080 stay untouched.
+    - The passwords for the test database and the two start accounts are new random values in every build. Jenkins writes them into `ci.env` in the workspace after `set +x`, so they are not in Git and not in the log.
+    - `docker compose up -d --no-build` starts MariaDB first, the app starts after the healthcheck.
+    - The test script `jenkins/integration-test.sh` runs in a `curlimages/curl` container in the network `hotel-ci_hotel-net` and calls the app as `hotel-app:8080`. It waits until `/actuator/health` is UP.
+    - 11 calls: 401 without login, 403 for the receptionist, then the 9 calls of `test-compose.ps1` from Assignment 4 as admin with HTTP Basic. One wrong status code ends the script with exit code 1, and the stage is red.
+    - `post`: on failure the last 50 lines of the app log. In `cleanup` always `down -v` for containers, network and test database, and `rm -f ci.env`.
 - `post`: message for success or failure.
 
 ## 4. How to start Jenkins
@@ -96,8 +102,14 @@ After both merges, build #3 on main (Patrick, Mac, 24.11.):
 ![Console: Jenkinsfile obtained from Git, checkout of main 24a3a72, Maven container starts](Images/a5_patrick_16_build_main_checkout.png)
 ![Console: image hotel-app:3, push skipped, Finished: SUCCESS](Images/a5_patrick_17_build_main_result.png)
 
-### Step 3 (Seungheon, Windows)
-[FILL IN]
+### Step 3 (Seungheon, Windows, 29.11.)
+![Build #1 on main before my change: all stages green](Images/a5_seungheon_01_main_green.png)
+![Build #2 with the first version of the test: Integration Test red, Docker Push skipped](Images/a5_seungheon_02_red_stages.png)
+![Console of build #2: app UP, but all 9 calls get 401, because the API needs the admin login](Images/a5_seungheon_03_red_console_401.png)
+![Git Polling Log after my new commit: Jenkins only checked main, so no build started](Images/a5_seungheon_04_polling_log.png)
+![Build #2 red and build #3 green after the admin login was added](Images/a5_seungheon_05_red_green_stages.png)
+![Console of build #3: 11 of 11 calls OK, All tests passed](Images/a5_seungheon_06_green_console.png)
+![After the build no hotel-ci container and no volume is left](Images/a5_seungheon_07_cleanup.png)
 
 ### Automatic build after a merge
 [FILL IN: build started by an SCM change after the next merge on main]
@@ -111,6 +123,9 @@ After both merges, build #3 on main (Patrick, Mac, 24.11.):
 - **Socket permission:** the course tests Docker inside Jenkins with `docker exec -u root`. The pipeline runs as user `jenkins`, and for him we got "permission denied". The socket belongs to group 0 with read and write rights, so `--group-add 0` fixed it. Marin and Seungheon use the same `docker run` command on Windows.
 - **Jenkins stopped after a restart:** after the plugin install Jenkins restarted itself and the container stayed "Exited (5)". Jenkins in Docker needs a restart policy, so we added `--restart unless-stopped` (`docker update` for the existing container).
 - **Poll SCM after changing the branch:** after the merges we changed the job from the PR branch to `*/main`, but no build started. The polling log showed that Jenkins still compared with the last built branch (`jenkins-docker-image`, already deleted). After one manual build on `main` the polling uses `main`.
+- **Integration test inside Jenkins:** Jenkins uses the Docker engine of the laptop, so `localhost:8080` inside the Jenkins container is not our app, and a folder of the workspace can't be mounted into another container. So curl runs in its own container in the network of the test stack and gets the script through stdin.
+- **Poll SCM after a red build:** after my red build #2 I pushed the fix, but no build started. The polling log showed that Jenkins only checked `main`, the branch of build #1. It seems to use the branch of the last successful build, the same problem Patrick had. After one manual build #3 on my branch the polling used my branch, and my next push started build #4 automatically.
+- **Line endings:** a shell script with Windows line endings (CRLF) doesn't run in a Linux container. `.gitattributes` keeps LF for all `.sh` files, also when they are committed on Windows.
 - **Not in the report:** the unlock page with the initial admin password. The password is only in the container and not shown here.
 
 ## 7. Rules
@@ -147,4 +162,12 @@ Role: Jenkins on Windows, review of step 1, step 2 (CD part: Docker Build and Do
   - The first push took almost 3 minutes, because all the layers were uploaded (161.58 MB compressed on Docker Hub, 580 MB local).
 - **Why a token and not my password:** the token only has the rights it needs, and I can delete it on Docker Hub without changing my password. It is only in the Jenkins credentials store, not in Git and not in this report.
 ## Own part: Seungheon
-[FILL IN]
+Role: step 3, integration test with Docker Compose in Jenkins, proof red and green.
+
+- **My Jenkins (Windows):** same `docker build` and `docker run` commands as in part 4. `docker exec jenkins docker ps` worked at the first try. Then setup wizard, suggested plugins, "Docker Pipeline" and the job `hotel-app-pipeline`. Build #1 on `main` was green, so my Jenkins worked before my change.
+- **Step 3 (PR #71):** branch `jenkins-compose-test` from `main`. New stage Integration Test in the Jenkinsfile, the override file `docker-compose.ci.yml`, the test script `jenkins/integration-test.sh` and `.gitattributes`.
+- **Red:** the first version of the script had the same 9 calls as my `test-compose.ps1` from Assignment 4, without login. In build #2 the app was UP, but all 9 calls got 401. Since PR #66 the API needs the admin login. Integration Test was red and Docker Push was skipped, so this image would not have been pushed.
+- **Green:** I added the admin login with HTTP Basic and two checks for the roles: 401 without login and 403 for the receptionist. Build #3 was green with 11 of 11 calls OK.
+- **Cleanup:** after the build `docker ps -a` and `docker volume ls` with the filter `hotel-ci` were empty, so the test leaves nothing on the laptop.
+- **Poll SCM:** the fix didn't start a build, because Jenkins still polled `main` (see part 6). After the manual build #3 my next push started build #4 automatically.
+- **What I learned:** the test from Assignment 4 didn't fit the API anymore after the security change. It only ran by hand, so this was not visible. In Jenkins it runs in every build, so such a change shows up at once.
