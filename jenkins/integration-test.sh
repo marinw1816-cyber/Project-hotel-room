@@ -2,9 +2,13 @@
 # Integration test for hotel-app (Assignment 5, step 3)
 # Runs in a curl container inside the Compose network of the test stack,
 # so the app is reached by its service name "hotel-app".
-# Same 9 calls as test-compose.ps1 from Assignment 4.
+# The 9 calls of test-compose.ps1 from Assignment 4, now with the admin login (HTTP Basic),
+# plus two checks of the roles: no login -> 401, receptionist -> 403.
 BASE="http://hotel-app:8080"
 API="$BASE/api/rooms"
+# Start accounts of the test stack; the values come from ci.env (random passwords, made by Jenkins)
+ADMIN="$APP_ADMIN_USERNAME:$APP_ADMIN_PASSWORD"
+RECEPTION="$APP_RECEPTION_USERNAME:$APP_RECEPTION_PASSWORD"
 JSON="Content-Type: application/json"
 
 # Wait until the app is ready (max. 120 s)
@@ -37,15 +41,17 @@ check() {
     echo "$result $label -> $code (expected $expected) $body"
 }
 
-check "POST room 201"             201 -X POST -H "$JSON" --data '{"roomNumber": 201, "capacity": 2, "pricePerNight": 70.00}' "$API"
-check "POST room 201 again"       409 -X POST -H "$JSON" --data '{"roomNumber": 201, "capacity": 2, "pricePerNight": 70.00}' "$API"
-check "POST capacity 0"           400 -X POST -H "$JSON" --data '{"roomNumber": 202, "capacity": 0, "pricePerNight": 70.00}' "$API"
-check "PUT room 201"              200 -X PUT  -H "$JSON" --data '{"roomNumber": 201, "capacity": 4, "pricePerNight": 120.00}' "$API/201"
-check "GET all rooms"             200 "$API"
-check "GET room 201"              200 "$API/201"
-check "GET room 999"              404 "$API/999"
-check "DELETE room 201"           204 -X DELETE "$API/201"
-check "GET room 201 after DELETE" 404 "$API/201"
+check "GET rooms without login"   401 "$API"
+check "GET rooms as receptionist" 403 -u "$RECEPTION" "$API"
+check "POST room 201"             201 -u "$ADMIN" -X POST -H "$JSON" --data '{"roomNumber": 201, "capacity": 2, "pricePerNight": 70.00}' "$API"
+check "POST room 201 again"       409 -u "$ADMIN" -X POST -H "$JSON" --data '{"roomNumber": 201, "capacity": 2, "pricePerNight": 70.00}' "$API"
+check "POST capacity 0"           400 -u "$ADMIN" -X POST -H "$JSON" --data '{"roomNumber": 202, "capacity": 0, "pricePerNight": 70.00}' "$API"
+check "PUT room 201"              200 -u "$ADMIN" -X PUT  -H "$JSON" --data '{"roomNumber": 201, "capacity": 4, "pricePerNight": 120.00}' "$API/201"
+check "GET all rooms"             200 -u "$ADMIN" "$API"
+check "GET room 201"              200 -u "$ADMIN" "$API/201"
+check "GET room 999"              404 -u "$ADMIN" "$API/999"
+check "DELETE room 201"           204 -u "$ADMIN" -X DELETE "$API/201"
+check "GET room 201 after DELETE" 404 -u "$ADMIN" "$API/201"
 
 echo ""
 if [ "$failed" -eq 0 ]; then
