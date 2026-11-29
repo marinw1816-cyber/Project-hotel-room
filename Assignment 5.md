@@ -125,7 +125,6 @@ After both merges, build #3 on main (Patrick, Mac, 24.11.):
 - **Poll SCM after changing the branch:** after the merges we changed the job from the PR branch to `*/main`, but no build started. The polling log showed that Jenkins still compared with the last built branch (`jenkins-docker-image`, already deleted). After one manual build on `main` the polling uses `main`.
 - **Integration test inside Jenkins:** Jenkins uses the Docker engine of the laptop, so `localhost:8080` inside the Jenkins container is not our app, and a folder of the workspace can't be mounted into another container. So curl runs in its own container in the network of the test stack and gets the script through stdin.
 - **Poll SCM after a red build:** after my red build #2 I pushed the fix, but no build started. The polling log showed that Jenkins only checked `main`, the branch of build #1. It seems to use the branch of the last successful build, the same problem Patrick had. After one manual build #3 on my branch the polling used my branch, and my next push started build #4 automatically.
-- **Line endings:** a shell script with Windows line endings (CRLF) doesn't run in a Linux container. `.gitattributes` keeps LF for all `.sh` files, also when they are committed on Windows.
 - **Not in the report:** the unlock page with the initial admin password. The password is only in the container and not shown here.
 
 ## 7. Rules
