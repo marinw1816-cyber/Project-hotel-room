@@ -28,16 +28,19 @@ Team: Exchange student
 | Patrick | `gitlab-ci` | GitLab pipeline for `hotel-app` | Marin |
 | Patrick | `user-manual` | This manual | Marin |
 | Marin | `feature-reservation-db` | Reservations in the database, customer pages | Sean |
-| Sean | `feature-admin-rooms` | Admin pages for rooms | Patrick |
+| Patrick | `feature-admin-rooms` | Admin pages for rooms (PR #72) | [FILL IN] |
+| Patrick | `feature-error-page` | Own error page | Sean |
 | Sean | `feature-reception` | Reception pages | Patrick |
 | Marin | none | Multi-arch image `marin971/hotel-app:1.0` | Patrick |
+
+Changed on 30.11.: Patrick built the admin pages because the reception depends on them and time was short.
 
 ### 1.3 Timeline
 | Date | Milestone | Status |
 |---|---|---|
 | Thu 26.11. | Plan, sign-in and roles merged (PR #66), GitLab pipeline green | done |
-| Sat 28.11. | Admin rooms PR | [FILL IN] |
-| Sun 29.11. | Reservation DB and customer pages PR | [FILL IN] |
+| Sat 28.11. | Admin rooms PR | late, PR #72 opened on 30.11. |
+| Sun 29.11. | Reservation DB and customer pages PR | done on 30.11. (#68) |
 | Mon 30.11. | Reception PR | [FILL IN] |
 | Tue 01.12., 18:00 | Feature freeze, only bug fixes after this | [FILL IN] |
 | Wed 02.12. | Cross test with fresh database, image 1.0, manual done | [FILL IN] |
@@ -72,17 +75,17 @@ After sign-in, `/` sends each user to the start page of his role. A user who ope
 | FR-01 | A visitor creates an account with username and password on `/signup`. The new account always has the role `CUSTOMER` | Customer | done (#66) |
 | FR-02 | A user signs in on `/login` and signs out with `/logout` | All | done (#66) |
 | FR-03 | Pages under `/admin/**` only for `ADMIN`, `/reception/**` only for `RECEPTIONIST`, `/customer/**` only for `CUSTOMER` | All | done (#66) |
-| FR-04 | The admin adds a room with `roomNumber`, `capacity` and `pricePerNight` | Admin | [FILL IN] |
-| FR-05 | The admin views the list of all rooms | Admin | [FILL IN] |
-| FR-06 | The admin updates `capacity` and `pricePerNight` of a room | Admin | [FILL IN] |
-| FR-07 | The admin deletes a room | Admin | [FILL IN] |
-| FR-08 | The customer searches free rooms by check-in date, check-out date and number of guests | Customer | [FILL IN] |
-| FR-09 | The customer reserves a free room for a check-in and check-out date | Customer | [FILL IN] |
-| FR-10 | The customer sees a list of his own reservations | Customer | [FILL IN] |
-| FR-11 | The customer cancels his own reservation or changes its dates | Customer | [FILL IN] |
+| FR-04 | The admin adds a room with `roomNumber`, `capacity` and `pricePerNight` | Admin | PR #72 |
+| FR-05 | The admin views the list of all rooms | Admin | PR #72 |
+| FR-06 | The admin updates `capacity` and `pricePerNight` of a room | Admin | PR #72 |
+| FR-07 | The admin deletes a room that has no reservations | Admin | PR #72 |
+| FR-08 | The customer searches free rooms by check-in date, check-out date and number of guests | Customer | done (#68) |
+| FR-09 | The customer reserves a free room for a check-in and check-out date | Customer | done (#68) |
+| FR-10 | The customer sees a list of his own reservations | Customer | done (#68) |
+| FR-11 | The customer cancels his own reservation or changes its dates | Customer | done (#68) |
 | FR-12 | The receptionist sees all reservations of all customers | Receptionist | [FILL IN] |
 | FR-13 | The receptionist changes the dates and the status of a reservation | Receptionist | [FILL IN] |
-| FR-14 | A reservation is blocked if check-out is not after check-in or if the room is already booked in this period | System | [FILL IN] |
+| FR-14 | A reservation is blocked if check-out is not after check-in or if the room is already booked in this period | System | done (#68) |
 
 ### 2.5 Non-Functional Requirements
 | ID | Requirement | Status |
@@ -92,15 +95,18 @@ After sign-in, `/` sends each user to the start page of his role. A user who ope
 | NFR-03 | The database has no open port, only `hotel-app` reaches it inside `hotel-net` | done |
 | NFR-04 | Every push runs the tests in GitHub Actions and GitLab CI, every PR needs a review | done |
 | NFR-05 | The application starts with one command: `docker compose up` | done |
+| NFR-06 | Errors in the browser show an own error page (403, 404, other) without internal details, the REST API answers with JSON | PR #73 |
 
 ### 2.6 Data Model
 | Table | Primary key | Fields | Relation |
 |---|---|---|---|
 | `room` | `roomNumber` | `capacity`, `pricePerNight` | |
 | `app_user` | `userId` (generated) | `username` (unique), `passwordHash`, `role` | |
-| `reservation` | `reservationId` [FILL IN] | `roomNumber`, [FILL IN `userId` or `customerUsername`], `checkIn`, `checkOut`, `status` | many reservations to one room, many reservations to one customer |
+| `reservation` | `reservationId` (generated) | `room_number` (to `room`), `customer_id` (to `app_user.userId`), `checkIn`, `checkOut`, `guests`, `status` | many reservations to one room, many reservations to one customer |
 
-Reservation status: `PENDING`, [FILL IN values from `ReservationStatus`].
+Reservation status: `PENDING`, `CONFIRMED`, `CANCELLED`. A new booking starts as `PENDING`.
+
+A room cannot be deleted while it has reservations (also cancelled ones), so a reservation never points to a missing room.
 
 ![Table app_user in MariaDB: one account per role, password stored only as BCrypt hash ($2a$10$...)](Images/fp_patrick_07_db_users.png)
 
@@ -113,7 +119,61 @@ Reservation status: `PENDING`, [FILL IN values from `ReservationStatus`].
 [FILL IN: diagram Images/fp_architecture.png]
 
 ## 3. Installation and Start
-[FILL IN: clone, copy `.env.example` to `.env`, `docker compose up --build`, open http://localhost:8080. Variant with the Docker Hub image `marin971/hotel-app:1.0`. Pitfall old volume: `docker compose down -v`.]
+
+### 3.1 Requirements
+- Docker Desktop (Windows or macOS) or Docker Engine with Compose v2
+- Git
+- Port 8080 free on the computer
+
+### 3.2 Get the code
+```
+git clone https://gitlab.com/hotel-guys/Project-hotel-room.git
+cd Project-hotel-room
+```
+
+### 3.3 Create the .env file
+The passwords are not in the repository. Copy the template and replace every value:
+```
+cp .env.example .env
+```
+(Windows PowerShell: `Copy-Item .env.example .env`)
+
+| Variable | Meaning |
+|---|---|
+| `MARIADB_ROOT_PASSWORD` | Password of the database root user |
+| `MARIADB_DATABASE` | Name of the database |
+| `MARIADB_USER`, `MARIADB_PASSWORD` | Database user of the application |
+| `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD` | Admin account, created at the first start |
+| `APP_RECEPTION_USERNAME`, `APP_RECEPTION_PASSWORD` | Receptionist account, created at the first start |
+
+- Passwords of the start accounts need at least 8 characters
+- `.env` is in `.gitignore` and is never committed
+
+### 3.4 Start
+```
+docker compose up --build -d
+```
+- Compose starts two containers in the project `hotel-compose`: `mariadb` (MariaDB 11.4) and `hotel-app` (Spring Boot)
+- `hotel-app` waits until the healthcheck of the database is green
+- Open http://localhost:8080 and sign in, or create a customer account on the sign-up page
+
+Check that both containers run:
+```
+docker compose ps
+```
+
+[FILL IN: variant with the Docker Hub image `marin971/hotel-app:1.0`]
+
+### 3.5 Stop
+| Command | Effect |
+|---|---|
+| `docker compose down` | Stops and removes the containers, the data stays in the volume `hotel-db-data` |
+| `docker compose down -v` | Also deletes the volume, all rooms, users and reservations are gone |
+
+### 3.6 Troubleshooting
+- **App restarts with "Access denied for user":** the volume was created with other database passwords than the ones now in `.env`. Fix: `docker compose down -v`, then start again (deletes all data).
+- **New password for a start account has no effect:** start accounts are only created if the username does not exist yet. Delete the account in `app_user` or reset the volume.
+- **Port 8080 is already in use:** stop the other program, or change the left side of `"8080:8080"` in `docker-compose.yml`.
 
 ## 4. Usage per Role
 ### 4.1 Sign-up and Sign-in
@@ -131,9 +191,29 @@ Reservation status: `PENDING`, [FILL IN values from `ReservationStatus`].
 ### 4.2 Customer
 [FILL IN Marin]
 ### 4.3 Administrator
-[FILL IN Sean]
+The admin signs in and lands on `/admin`. The page shows all rooms in a table and a form to add a room.
+
+- Add a room: enter room number, capacity and price per night, then "Add room". A room number that already exists is rejected with a message.
+- Change a room: change capacity or price in the row and click "Save". The room number cannot be changed.
+- Delete a room: "Delete" in the row. A room with reservations cannot be deleted, the page shows a message instead.
+
+![Room 103 added](Images/fp_admin_01.png)
+
+![Room number already exists](Images/fp_admin_02.png)
+
+![Price of room 103 changed](Images/fp_admin_03.png)
+
+![Room 101 has reservations and cannot be deleted](Images/fp_admin_04.png)
+
+![Room 103 deleted](Images/fp_admin_05.png)
 ### 4.4 Receptionist
 [FILL IN Sean]
+### 4.5 Error Pages
+The application shows its own error page instead of the Whitelabel page. It shows only the status and a fixed text (PR #73).
+
+![404 for an unknown URL](Images/fp_error_01_404.png)
+
+![403 when an admin opens /customer](Images/fp_error_02_403.png)
 
 ## 5. CI/CD and Docker
 - GitHub Actions: `hotel-app CI` runs `mvn -B test` on every push and PR
@@ -142,9 +222,12 @@ Reservation status: `PENDING`, [FILL IN values from `ReservationStatus`].
 ![GitLab pipeline with the stages build, test and package](Images/fp_patrick_08_gitlab_pipeline.png)
 
 ![GitLab tab Tests with 48 passed tests](Images/fp_patrick_09_gitlab_tests.png)
-- Jenkins: [FILL IN from Assignment 5]
-- Docker Hub: [FILL IN]
+- Jenkins: Jenkins runs as a Docker container (port 9000) and reads the Jenkinsfile from the GitHub repository (Pipeline script from SCM, Poll SCM on main). Stages: Checkout, Build, Test, Docker Build, Integration Test (Docker Compose project hotel-ci, API checks with curl), Docker Push (only with the parameter PUSH_IMAGE). Details in Assignment 5.md.
+- Docker Hub: Jenkins pushed marin971/hotel-app with the tags 3 and latest (linux/amd64). The submission image is marin971/hotel-app:1.0. [FILL IN platforms after push]
 
 ## 6. Limits
 - Not built from the Assignment 1 requirements: online payment, housekeeping list, monitoring, confirmation email, password reset
+- A room with only cancelled reservations cannot be deleted either
+- The room number of an existing room cannot be changed
+- Success and error messages look the same (no colours)
 - [FILL IN after cross test]
