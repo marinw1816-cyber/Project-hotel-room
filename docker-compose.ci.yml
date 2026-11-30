@@ -1,0 +1,9 @@
+# Override for the integration test in Jenkins (Assignment 5, step 3)
+# Used together with docker-compose.yml, see the stage "Integration Test" in the Jenkinsfile
+services:
+  hotel-app:
+    # test exactly the image that the stage "Docker Build" made in this build
+    image: hotel-app:${IMAGE_TAG:?set by Jenkins}
+    # no ports on the laptop: the test reaches the app inside the Compose network,
+    # and port 8080 stays free for our local stack hotel-compose
+    ports: !reset []
