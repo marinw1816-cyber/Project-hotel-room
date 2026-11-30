@@ -3,6 +3,7 @@
 // - Maven runs in a Docker container with Java 21 (course uses Java 17, our app needs 21)
 // - the app is in the subfolder hotel-app, so Maven runs there
 // - CD part: build the Docker image of the app, optional push to Docker Hub
+// - integration test of that image with Docker Compose (app + MariaDB) before the push
 pipeline {
     agent any
 
@@ -88,6 +89,52 @@ pipeline {
             }
         }
 
+        stage('Integration Test') {
+            environment {
+                // own Compose project name, so the test never touches our local stack hotel-compose
+                COMPOSE_PROJECT_NAME = 'hotel-ci'
+                // docker-compose.ci.yml changes two things: image from "Docker Build", no ports
+                COMPOSE_FILE = 'docker-compose.yml:docker-compose.ci.yml'
+            }
+            steps {
+                // passwords for the test database and the test accounts:
+                // new random values in every build, only in the workspace, not in Git and not in the log
+                sh '''
+                    set +x
+                    pw() { head -c 12 /dev/urandom | od -An -tx1 | tr -dc 'a-f0-9'; }
+                    {
+                        echo "MARIADB_ROOT_PASSWORD=$(pw)"
+                        echo "MARIADB_DATABASE=hoteldb"
+                        echo "MARIADB_USER=hoteluser"
+                        echo "MARIADB_PASSWORD=$(pw)"
+                        echo "APP_ADMIN_USERNAME=admin"
+                        echo "APP_ADMIN_PASSWORD=$(pw)"
+                        echo "APP_RECEPTION_USERNAME=reception"
+                        echo "APP_RECEPTION_PASSWORD=$(pw)"
+                    } > ci.env
+                '''
+                // remove what an aborted build may have left
+                sh 'docker compose --env-file ci.env down -v'
+                // start MariaDB and the app; the app waits for the MariaDB healthcheck
+                sh 'docker compose --env-file ci.env up -d --no-build'
+                sh 'docker compose --env-file ci.env ps'
+                // the test runs in a curl container inside the network of the test stack.
+                // The script comes in through stdin, because the Jenkins workspace is not a folder on the laptop.
+                sh 'docker run --rm -i --network hotel-ci_hotel-net --env-file ci.env --entrypoint sh curlimages/curl < jenkins/integration-test.sh'
+            }
+            post {
+                failure {
+                    // log of the app, to see why a test failed
+                    sh 'docker compose --env-file ci.env logs --tail 50 hotel-app || true'
+                }
+                cleanup {
+                    // remove containers, network and the test database, also after a failure
+                    sh 'docker compose --env-file ci.env down -v || true'
+                    sh 'rm -f ci.env'
+                }
+            }
+        }
+
         stage('Docker Push') {
             // only when PUSH_IMAGE is ticked in "Build with Parameters"
             when { expression { params.PUSH_IMAGE } }
@@ -115,7 +162,7 @@ pipeline {
     }
 
     post {
-        success { echo 'Pipeline successful: hotel-app built, tested and packaged as a Docker image' }
+        success { echo 'Pipeline successful: hotel-app built, tested, packaged as a Docker image and integration tested' }
         failure { echo 'Pipeline failed: check the console output' }
     }
 }
