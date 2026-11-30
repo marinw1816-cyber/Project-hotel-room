@@ -7,6 +7,44 @@
 <main>
     <h1>Admin</h1>
     <p>Manage the rooms.</p>
+    <!-- Messages from AdminController after a redirect -->
+    <p th:if="${success}" th:text="${success}">Done</p>
+    <p th:if="${error}" th:text="${error}">Error</p>
+
+    <h2>Add room</h2>
+    <!-- th:action adds the CSRF token -->
+    <form th:action="@{/admin/rooms}" method="post">
+        <label>Room number <input type="number" name="roomNumber" min="1" required></label>
+        <label>Capacity <input type="number" name="capacity" min="1" required></label>
+        <label>Price per night <input type="number" name="pricePerNight" min="0" step="0.01" required></label>
+        <button type="submit">Add room</button>
+    </form>
+
+    <h2>Rooms</h2>
+    <p th:if="${rooms.isEmpty()}">There are no rooms yet.</p>
+    <table th:unless="${rooms.isEmpty()}">
+        <tr>
+            <th>Room</th>
+            <th>Capacity / price per night</th>
+            <th></th>
+        </tr>
+        <tr th:each="room : ${rooms}">
+            <td th:text="${room.roomNumber}">101</td>
+            <td>
+                <!-- The room number is part of the URL and cannot be changed -->
+                <form th:action="@{/admin/rooms/{roomNumber}(roomNumber=${room.roomNumber})}" method="post">
+                    <input type="number" name="capacity" min="1" th:value="${room.capacity}" required>
+                    <input type="number" name="pricePerNight" min="0" step="0.01" th:value="${room.pricePerNight}" required>
+                    <button type="submit">Save</button>
+                </form>
+            </td>
+            <td>
+                <form th:action="@{/admin/rooms/{roomNumber}/delete(roomNumber=${room.roomNumber})}" method="post">
+                    <button type="submit">Delete</button>
+                </form>
+            </td>
+        </tr>
+    </table>
 </main>
 </body>
 </html>
