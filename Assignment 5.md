@@ -5,10 +5,10 @@ Team: Exchange student
 
 # Assignment 5 (Jenkins): Report
 
-Status: [FILL IN at the end]. Part 1 to 4 is what we built, part 5 and the own parts show what we actually did and tested.
+Status: done (30.11.2026). Steps 1, 2 and 3 are merged on `main` and tested on Mac and Windows. Part 1 to 4 is what we built, part 5 and the own parts show what we actually did and tested.
 
 ## 1. Application, Jenkins and Jenkinsfile
-- Application: the same `hotel-app` as in Assignment 4 (Spring Boot, Java 21, Maven, MariaDB, room API under `/api/rooms`, 51 tests with H2).
+- Application: the same `hotel-app` as in Assignment 4 (Spring Boot, Java 21, Maven, MariaDB, room API under `/api/rooms`, tests with H2: 51 during step 1 and 2; after the login and reservation features of the final project 41 on 30.11.).
 - Jenkins runs as a Docker container on each of our laptops (Patrick: Mac with Apple chip, Marin and Seungheon: Windows).
 - The Jenkins image is built from `jenkins/Dockerfile`: the official `jenkins/jenkins:lts` plus Docker CLI and Docker Compose, like option 2 in the course ("Adding Docker inside Jenkins").
 - The pipeline is in `Jenkinsfile` in the root of the repo. Jenkins reads it from GitHub ("Pipeline script from SCM"), so the pipeline is versioned in Git like the code.
@@ -26,7 +26,7 @@ Plan vs. reality:
 - First plan: Seungheon reviews step 1, Marin reviews step 3. To save time we changed it on 23.11.: Marin reviewed step 1, because he needed his own Jenkins for step 2 anyway.
 - Step 1: PR #63, Marin tested it on his own Jenkins (Windows), approved and merged it on 24.11.
 - Step 2: PR #64, Patrick tested it on his own Jenkins (Mac), approved and merged it on 24.11.
-- Step 3: PR #71, opened on 29.11. after my red and green builds on my own Jenkins (Windows). [FILL IN: Patrick's test, approve and merge]
+- Step 3: PR #71, opened on 29.11. after my red and green builds on my own Jenkins (Windows). Patrick updated the branch with `main` and merged it on 30.11. He tested it afterwards on his own Jenkins (Mac): build #14 on `main` green, Integration Test included. So this time the reviewer's test came after the merge, not before (see part 7).
 
 ## 3. Our Jenkinsfile
 Declarative pipeline (`pipeline`, `agent`, `options`, `parameters`, `environment`, `triggers`, `stages`, `post`), like in the course.
@@ -111,8 +111,39 @@ After both merges, build #3 on main (Patrick, Mac, 24.11.):
 ![Console of build #3: 11 of 11 calls OK, All tests passed](Images/a5_seungheon_06_green_console.png)
 ![After the build no hotel-ci container and no volume is left](Images/a5_seungheon_07_cleanup.png)
 
+Patrick's test after the merge (Mac, 30.11.):
+![Build #14 on main: Checkout, Build, Test, Docker Build and Integration Test green, Docker Push skipped](Images/a5_patrick_19_main_integration_stages.png)
+![Test result of build #14: 41 tests in 6 packages, all passing](Images/a5_patrick_20_main_test_result.png)
+
+Console of build #14, Integration Test (shortened: some columns and the response bodies removed):
+```
++ docker compose --env-file ci.env ps
+hotel-ci-hotel-app-1   hotel-app:14   Up 1 second              8080/tcp
+hotel-ci-mariadb-1     mariadb:11.4   Up 6 seconds (healthy)   3306/tcp
+Health: UP
+OK   GET rooms without login -> 401 (expected 401)
+OK   GET rooms as receptionist -> 403 (expected 403)
+OK   POST room 201 -> 201 (expected 201)
+OK   POST room 201 again -> 409 (expected 409)
+OK   POST capacity 0 -> 400 (expected 400)
+OK   PUT room 201 -> 200 (expected 200)
+OK   GET all rooms -> 200 (expected 200)
+OK   GET room 201 -> 200 (expected 200)
+OK   GET room 999 -> 404 (expected 404)
+OK   DELETE room 201 -> 204 (expected 204)
+OK   GET room 201 after DELETE -> 404 (expected 404)
+All tests passed
++ docker compose --env-file ci.env down -v
+ Volume hotel-ci_hotel-db-data Removed
+ Network hotel-ci_hotel-net Removed
+```
+Check on the Mac after the build: no `hotel-ci` container or volume left, our local volume `hotel-compose_hotel-db-data` is still there.
+
 ### Automatic build after a merge
-[FILL IN: build started by an SCM change after the next merge on main]
+![Build #4 on Patrick's Jenkins: started by an SCM change after Marin merged the report PR #65, revision 91e6f6d on main](Images/a5_patrick_18_poll_scm_build.png)
+
+- Nobody clicked "Build Now": Poll SCM found the new commit on `main` and started the build by itself.
+- A real red build: after the merge of PR #66 (login with Spring Security, final project) build #5 also started by itself and was red in the stage Build: `Could not resolve dependencies ... spring-security-core ... Connect to repo.maven.apache.org:443 ... Connect timed out`. So Maven couldn't download the new libraries, it was the network, not our code. The next manual build was red again, build #7 was green. After that the libraries are in the Maven cache in the workspace.
 
 ## 6. Differences from the course and problems
 - **Java 21 instead of 17:** the course uses `maven:3.9.5-eclipse-temurin-17`, our app needs Java 21, so we use `maven:3.9.6-eclipse-temurin-21` (the same image as in our Dockerfile).
@@ -129,12 +160,12 @@ After both merges, build #3 on main (Patrick, Mac, 24.11.):
 
 ## 7. Rules
 - Own branch from `main`, PR with a description, CI (`Test hotel-app`) has to be green.
-- The reviewer runs the branch on his own Jenkins before he approves. The author doesn't merge his own PR.
+- The reviewer runs the branch on his own Jenkins before he approves. The author doesn't merge his own PR. Exception: PR #71 was merged before Patrick's own Jenkins run, his test on `main` came right after (build #14 green).
 - No passwords or tokens in the Jenkinsfile, the repo or the report. Docker Hub token only in the Jenkins credentials.
-- The integration test has to use its own Compose project name, so it never touches our local stack `hotel-compose`.
+- The integration test uses its own Compose project name, so it never touches our local stack `hotel-compose`.
 
 ## Own part: Patrick
-Role: step 1, review of Marin's step 2, report.
+Role: step 1, review of Marin's step 2, review of Seungheon's step 3, report.
 
 - **Jenkins image (PR #63):** I wrote `jenkins/Dockerfile` like option 2 in the course, but the Compose download uses `uname -m`, because my Mac has an Apple chip. Build and run like in part 4.
 - **Docker inside Jenkins:** my first `docker exec jenkins docker ps` failed with "permission denied". I checked the socket (`ls -ln`: owner 0, group 0, `rw` for the group) and the user (`id`: only group 1000). With `--group-add 0` it worked. I tested without `-u root` on purpose, because the pipeline runs as `jenkins`.
@@ -142,6 +173,9 @@ Role: step 1, review of Marin's step 2, report.
 - **Problems:** the container stopped after the plugin restart (fixed with `--restart unless-stopped`), and Poll SCM didn't start a build after I changed the job to `main` (fixed with one manual build, see part 6).
 - **Review of step 2 (PR #64):** I changed my job to `*/jenkins-docker-image` and ran it: build #2 green, `hotel-app:2` and `latest` with the same image ID, push skipped. I checked that no secret is in the Jenkinsfile (`withCredentials`, `--password-stdin`, script in single quotes). In the review I asked Marin to run the push once and mentioned the credentials ID. Then I approved and merged.
 - After both merges build #3 on `main` (`24a3a72`) was green and created `hotel-app:3`.
+- **Poll SCM proof:** after Marin merged the report PR #65, my Jenkins started build #4 by itself ("started by an SCM change").
+- **Step 3 (PR #71):** I updated Seungheon's branch with `main` and merged it. I should have run it on my Jenkins first, I did it right after the merge: build #14 on `main` green, 11 of 11 calls OK, nothing of `hotel-ci` left, our local stack not touched.
+- **Report:** structure, parts 1 to 4, 6 and 7, and the final status.
 
 ## Own part: Marin
 Role: Jenkins on Windows, review of step 1, step 2 (CD part: Docker Build and Docker Push).
