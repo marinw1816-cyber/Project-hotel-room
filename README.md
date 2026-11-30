@@ -1,22 +1,29 @@
-# Hotel Room Reservation – DevOps Course
+# Hotel Room Reservation: DevOps Course
 
 Team project of the DevOps course: a hotel room reservation application with different features for
-**customers**, **receptionists** and **administrators**, built with a CI pipeline and delivered as a Docker image.
+**customers**, **receptionists** and **administrators**, built with CI/CD pipelines and delivered as a Docker image.
 
 **Team: Exchange student**
 
 |Name|Role in the project|
 |-|-|
-|Patrick Hein|Repository, CI/CD, integration, room search and booking|
-|Marin Wasier|Reservations (confirm, change dates, total price), branch rules|
-|Seungheon Sa|User accounts (sign-up, sign-in, roles, password hashing)|
+|Patrick Hein|Repository, CI/CD (GitHub Actions, GitLab CI, Jenkins step 1), sign-in and roles, admin pages, error page, user manual|
+|Marin Wasier|Reservations in the database, customer pages, Docker Hub image, branch rules|
+|Seungheon Sa|Reception pages, Jenkins integration test|
+
+Details per person in the reports and in the User Manual.
 
 ## Project structure
 
 |Path|Content|
 |-|-|
-|[`hotel-app/`](hotel-app)|The application (Java 21, Maven, JUnit), its `Dockerfile` and `.dockerignore`|
-|[`.github/workflows/hotel-app-ci.yml`](.github/workflows/hotel-app-ci.yml)|CI pipeline: runs all tests on every push and every pull request to `main`|
+|[`hotel-app/`](hotel-app)|The application (Java 21, Spring Boot, Maven, JUnit), its `Dockerfile` and `.dockerignore`|
+|[`docker-compose.yml`](docker-compose.yml)|Runs the app together with a MariaDB database|
+|[`.env.example`](.env.example)|Template for `.env` (database and start account settings)|
+|[`.github/workflows/hotel-app-ci.yml`](.github/workflows/hotel-app-ci.yml)|GitHub Actions: runs all tests on every push and every pull request to `main`|
+|[`.gitlab-ci.yml`](.gitlab-ci.yml)|GitLab CI: build, test and package on every push to GitLab|
+|[`Jenkinsfile`](Jenkinsfile)|Jenkins pipeline: tests, Docker image, integration test, push to Docker Hub|
+|[`jenkins/`](jenkins)|Dockerfile for the Jenkins server and the integration test script|
 |[`Images/`](Images)|Diagrams and screenshots used in the reports|
 |[`Example\_101/`](Example_101)|Example project of the course (not part of the hotel app)|
 
@@ -24,21 +31,21 @@ Packages in `hotel-app/src/main/java/hotel`:
 
 |Package|What it does|
 |-|-|
-|`model`|`Room`, `Reservation`, `ReservationStatus`, `ReservationStore`|
-|`search`|Find the free rooms for a period and a number of guests|
-|`booking`|Book the cheapest free room that is big enough|
-|`reservation`|Confirm a reservation, change its dates without double booking, total price|
-|`user`|User accounts in the database, sign-up (always `CUSTOMER`), BCrypt passwords, start accounts for `ADMIN` and `RECEPTIONIST`|
-|`security`|Login rules: form login for the pages, HTTP Basic for `/api/**` (only `ADMIN`)|
-|`web`|Login, sign-up and the start page per role (Thymeleaf templates)|
-|`room`|REST API `/api/rooms` for the admin|
 |`app`|`HotelApplication`: Spring Boot start class|
+|`reservation`|Reservations in the database: find free rooms, book, cancel, change dates, change status, total price|
+|`room`|Rooms in the database and the REST API `/api/rooms` for the admin (list, create, update, delete)|
+|`security`|Login rules: form login and role checks for the pages, HTTP Basic for `/api/**` (only `ADMIN`), BCrypt passwords|
+|`user`|User accounts in the database, sign-up (always `CUSTOMER`), start accounts for `ADMIN` and `RECEPTIONIST` from `.env`|
+|`web`|Page controllers: login, sign-up, start page per role, admin room pages, customer search, booking and reservations (Thymeleaf templates)|
 
 ## Reports
 
-* [Assignment 1 – Requirements](Assignment%201.md)
-* [Assignment 2 – CI/CD](Assignment%202.md)
-* [Assignment 3 – Docker](Assignment%203.md)
+* [Assignment 1: Requirements](Assignment%201.md)
+* [Assignment 2: CI/CD](Assignment%202.md)
+* [Assignment 3: Docker](Assignment%203.md)
+* [Assignment 4: Docker Compose](Assignment%204.md)
+* [Assignment 5: Jenkins](Assignment%205.md)
+* [User Manual (Final Project)](User%20Manual.md)
 
 ## Run the tests
 
@@ -55,29 +62,29 @@ Without Java or Maven installed, the tests can also run in Docker (PowerShell):
 docker run --rm -v "${PWD}\hotel-app:/app" -w /app maven:3.9.6-eclipse-temurin-21 mvn -B test
 ```
 
-## Run the application with Docker
+## Run the application
 
-The image is on Docker Hub: [`patrickhein1008/hotel-app`](https://hub.docker.com/r/patrickhein1008/hotel-app)
+Requirements: Docker with Docker Compose.
 
-```bash
-docker pull patrickhein1008/hotel-app:latest
-docker run --rm patrickhein1008/hotel-app:latest
-```
+1. Copy `.env.example` to `.env` and replace the `change-me` passwords.
+2. Start the app and the database:
 
-On a Mac with Apple Silicon (M1/M2/M3), `latest` does not run directly because it is only available for `linux/amd64`. Add `--platform linux/amd64` to both commands, Docker Desktop then runs it with emulation:
+   ```bash
+   docker compose up --build -d
+   ```
 
-```bash
-docker pull --platform linux/amd64 patrickhein1008/hotel-app:latest
-docker run --rm --platform linux/amd64 patrickhein1008/hotel-app:latest
-```
+3. Open http://localhost:8080 and sign in.
+4. Stop everything:
 
-Build the image yourself from the source:
+   ```bash
+   docker compose down
+   ```
 
-```bash
-cd hotel-app
-docker build -t hotel-app .
-docker run --rm hotel-app
-```
+Full guide with all roles: User Manual, section 3.
+
+## Docker Hub
+
+Submission image: `marin971/hotel-app:1.0`
 
 ## How we work
 
@@ -86,4 +93,3 @@ docker run --rm hotel-app
 * Force pushes and deleting `main` are blocked, also for admins.
 * The author does not merge their own pull request: the reviewer merges.
 * Docker images are always built from the merged `main`, so the image and `main` contain the same code.
-
