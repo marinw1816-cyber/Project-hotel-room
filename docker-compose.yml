@@ -27,6 +27,8 @@ services:
   # Spring Boot application
   hotel-app:
     build: ./hotel-app
+    # Submission image on Docker Hub. With --build, Compose builds it locally under this name
+    image: marin971/hotel-app:1.0
     depends_on:
       mariadb:
         # Start only after the database healthcheck passes
