@@ -116,7 +116,14 @@ A room cannot be deleted while it has reservations (also cancelled ones), so a r
 - Controllers render Thymeleaf pages, repositories (Spring Data JPA) read and write MariaDB
 - Docker Compose starts two containers, `mariadb` and `hotel-app`, in the network `hotel-net`
 
-[FILL IN: diagram Images/fp_architecture.png]
+```mermaid
+flowchart LR
+  B[Browser] -->|HTTP, port 8080| S
+  subgraph net [Docker Compose network hotel-net]
+    S[hotel-app: Spring Boot<br/>Spring Security, Controllers,<br/>Thymeleaf, Spring Data JPA] -->|JDBC, port 3306| D[(mariadb: MariaDB 11.4)]
+  end
+  D --- V[(volume hotel-db-data)]
+```
 
 ## 3. Installation and Start
 
