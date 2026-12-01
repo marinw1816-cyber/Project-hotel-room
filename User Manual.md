@@ -28,7 +28,7 @@ Team: Exchange student
 | Patrick | `gitlab-ci` | GitLab pipeline for `hotel-app` | Marin |
 | Patrick | `user-manual` | This manual | Marin |
 | Marin | `feature-reservation-db` | Reservations in the database, customer pages | Sean |
-| Patrick | `feature-admin-rooms` | Admin pages for rooms (PR #72) | [FILL IN] |
+| Patrick | `feature-admin-rooms` | Admin pages for rooms (PR #72) | Marin |
 | Patrick | `feature-error-page` | Own error page | Sean |
 | Sean | `feature-reception` | Reception pages | Patrick |
 | Marin | none | Multi-arch image `marin971/hotel-app:1.0` | Patrick |
@@ -39,7 +39,7 @@ Changed on 30.11.: Patrick built the admin pages because the reception depends o
 | Date | Milestone | Status |
 |---|---|---|
 | Thu 26.11. | Plan, sign-in and roles merged (PR #66), GitLab pipeline green | done |
-| Sat 28.11. | Admin rooms PR | late, PR #72 opened on 30.11. |
+| Sat 28.11. | Admin rooms PR | late, merged on 30.11. (#72) |
 | Sun 29.11. | Reservation DB and customer pages PR | done on 30.11. (#68) |
 | Mon 30.11. | Reception PR | [FILL IN] |
 | Tue 01.12., 18:00 | Feature freeze, only bug fixes after this | [FILL IN] |
@@ -75,10 +75,10 @@ After sign-in, `/` sends each user to the start page of his role. A user who ope
 | FR-01 | A visitor creates an account with username and password on `/signup`. The new account always has the role `CUSTOMER` | Customer | done (#66) |
 | FR-02 | A user signs in on `/login` and signs out with `/logout` | All | done (#66) |
 | FR-03 | Pages under `/admin/**` only for `ADMIN`, `/reception/**` only for `RECEPTIONIST`, `/customer/**` only for `CUSTOMER` | All | done (#66) |
-| FR-04 | The admin adds a room with `roomNumber`, `capacity` and `pricePerNight` | Admin | PR #72 |
-| FR-05 | The admin views the list of all rooms | Admin | PR #72 |
-| FR-06 | The admin updates `capacity` and `pricePerNight` of a room | Admin | PR #72 |
-| FR-07 | The admin deletes a room that has no reservations | Admin | PR #72 |
+| FR-04 | The admin adds a room with `roomNumber`, `capacity` and `pricePerNight` | Admin | done (#72) |
+| FR-05 | The admin views the list of all rooms | Admin | done (#72) |
+| FR-06 | The admin updates `capacity` and `pricePerNight` of a room | Admin | done (#72) |
+| FR-07 | The admin deletes a room that has no reservations | Admin | done (#72) |
 | FR-08 | The customer searches free rooms by check-in date, check-out date and number of guests | Customer | done (#68) |
 | FR-09 | The customer reserves a free room for a check-in and check-out date | Customer | done (#68) |
 | FR-10 | The customer sees a list of his own reservations | Customer | done (#68) |
@@ -95,7 +95,7 @@ After sign-in, `/` sends each user to the start page of his role. A user who ope
 | NFR-03 | The database has no open port, only `hotel-app` reaches it inside `hotel-net` | done |
 | NFR-04 | Every push runs the tests in GitHub Actions and GitLab CI, every PR needs a review | done |
 | NFR-05 | The application starts with one command: `docker compose up` | done |
-| NFR-06 | Errors in the browser show an own error page (403, 404, other) without internal details, the REST API answers with JSON | PR #73 |
+| NFR-06 | Errors in the browser show an own error page (403, 404, other) without internal details, the REST API answers with JSON | done (#73) |
 
 ### 2.6 Data Model
 | Table | Primary key | Fields | Relation |
@@ -230,4 +230,5 @@ The application shows its own error page instead of the Whitelabel page. It show
 - A room with only cancelled reservations cannot be deleted either
 - The room number of an existing room cannot be changed
 - Success and error messages look the same (no colours)
+- The capacity of a room can be lowered below the number of guests of an existing reservation (found in the review of #72)
 - [FILL IN after cross test]
