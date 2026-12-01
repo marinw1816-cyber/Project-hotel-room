@@ -8,8 +8,8 @@ Team project of the DevOps course: a hotel room reservation application with dif
 |Name|Role in the project|
 |-|-|
 |Patrick Hein|Repository, CI/CD (GitHub Actions, GitLab CI, Jenkins step 1), sign-in and roles, admin pages, error page, user manual|
-|Marin Wasier|Reservations in the database, customer pages, Docker Hub image, branch rules|
-|Seungheon Sa|Reception pages, Jenkins integration test|
+|Marin Wasier|Reservations in the database, customer pages, reception pages, Docker Hub image, branch rules|
+|Seungheon Sa|Jenkins integration test, review and local test of the error page (#73)|
 
 Details per person in the reports and in the User Manual.
 
@@ -36,7 +36,7 @@ Packages in `hotel-app/src/main/java/hotel`:
 |`room`|Rooms in the database and the REST API `/api/rooms` for the admin (list, create, update, delete)|
 |`security`|Login rules: form login and role checks for the pages, HTTP Basic for `/api/**` (only `ADMIN`), BCrypt passwords|
 |`user`|User accounts in the database, sign-up (always `CUSTOMER`), start accounts for `ADMIN` and `RECEPTIONIST` from `.env`|
-|`web`|Page controllers: login, sign-up, start page per role, admin room pages, customer search, booking and reservations (Thymeleaf templates)|
+|`web`|Page controllers: login, sign-up, start page per role, admin room pages, customer search, booking and reservations, reception page (Thymeleaf templates)|
 
 ## Reports
 
