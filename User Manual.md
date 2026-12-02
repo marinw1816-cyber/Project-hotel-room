@@ -9,8 +9,7 @@ Team: Exchange student
 | 2601760 | Patrick Hein |
 
 - GitLab repository: https://gitlab.com/hotel-guys/Project-hotel-room
-- Docker image: `marin971/hotel-app:1.0` [FILL IN after push, platforms amd64 and arm64]
-
+- Docker image: `marin971/hotel-app:1.0` (platforms linux/amd64 and linux/arm64)
 ## 1. Final Project Plan
 
 ### 1.1 Decisions
@@ -242,8 +241,7 @@ The application shows its own error page instead of the Whitelabel page. It show
 
 ![GitLab tab Tests with 48 passed tests](Images/fp_patrick_09_gitlab_tests.png)
 - Jenkins: Jenkins runs as a Docker container (port 9000) and reads the Jenkinsfile from the GitHub repository (Pipeline script from SCM, Poll SCM on main). Stages: Checkout, Build, Test, Docker Build, Integration Test (Docker Compose project hotel-ci, API checks with curl), Docker Push (only with the parameter PUSH_IMAGE). Details in Assignment 5.md.
-- Docker Hub: Jenkins pushed marin971/hotel-app with the tags 3 and latest (linux/amd64). The submission image is marin971/hotel-app:1.0. [FILL IN platforms after push]
-
+- Docker Hub: Jenkins pushed marin971/hotel-app with the tags 3 and latest (linux/amd64). The submission image marin971/hotel-app:1.0 was built from main after the reception merge (#77) with `docker buildx build --platform linux/amd64,linux/arm64 --push`, so it runs on Windows/Linux PCs and on Macs with Apple Silicon. `docker buildx imagetools inspect marin971/hotel-app:1.0` shows both platforms.
 ## 6. Limits
 - Not built from the Assignment 1 requirements: online payment, housekeeping list, monitoring, confirmation email, password reset
 - A room with only cancelled reservations cannot be deleted either
