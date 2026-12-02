@@ -29,10 +29,13 @@ Team: Exchange student
 | Marin | `feature-reservation-db` | Reservations in the database, customer pages | Sean |
 | Patrick | `feature-admin-rooms` | Admin pages for rooms (PR #72) | Marin |
 | Patrick | `feature-error-page` | Own error page | Sean |
-| Sean | `feature-reception` | Reception pages | Patrick |
+| Marin | `feature-reception` | Reception pages (PR #77) | Patrick |
+| Sean | `user-manual` | Cross test with the Docker Hub image, manual sections 3.4 and 4.4 | Marin |
 | Marin | none | Multi-arch image `marin971/hotel-app:1.0` | Patrick |
 
 Changed on 30.11.: Patrick built the admin pages because the reception depends on them and time was short.
+
+Changed on 01.12.: Marin built the reception pages (#77). Sean did the cross test with the Docker Hub image and wrote sections 3.4 (Docker Hub variant) and 4.4.
 
 ### 1.3 Timeline
 | Date | Milestone | Status |
@@ -40,9 +43,9 @@ Changed on 30.11.: Patrick built the admin pages because the reception depends o
 | Thu 26.11. | Plan, sign-in and roles merged (PR #66), GitLab pipeline green | done |
 | Sat 28.11. | Admin rooms PR | late, merged on 30.11. (#72) |
 | Sun 29.11. | Reservation DB and customer pages PR | done on 30.11. (#68) |
-| Mon 30.11. | Reception PR | [FILL IN] |
-| Tue 01.12., 18:00 | Feature freeze, only bug fixes after this | [FILL IN] |
-| Wed 02.12. | Cross test with fresh database, image 1.0, manual done | [FILL IN] |
+| Mon 30.11. | Reception PR | late, merged on 01.12. (#77) |
+| Tue 01.12., 18:00 | Feature freeze, only bug fixes after this | done |
+| Wed 02.12. | Cross test with fresh database, image 1.0, manual done | cross test and image 1.0 done (section 6) |
 | Thu 03.12., 18:00 | Submission on Moodle | [FILL IN] |
 
 ### 1.4 Rules
@@ -82,8 +85,8 @@ After sign-in, `/` sends each user to the start page of his role. A user who ope
 | FR-09 | The customer reserves a free room for a check-in and check-out date | Customer | done (#68) |
 | FR-10 | The customer sees a list of his own reservations | Customer | done (#68) |
 | FR-11 | The customer cancels his own reservation or changes its dates | Customer | done (#68) |
-| FR-12 | The receptionist sees all reservations of all customers | Receptionist | [FILL IN] |
-| FR-13 | The receptionist changes the dates and the status of a reservation | Receptionist | [FILL IN] |
+| FR-12 | The receptionist sees all reservations of all customers | Receptionist | done (#77) |
+| FR-13 | The receptionist changes the dates and the status of a reservation | Receptionist | done (#77) |
 | FR-14 | A reservation is blocked if check-out is not after check-in or if the room is already booked in this period | System | done (#68) |
 
 ### 2.5 Non-Functional Requirements
@@ -168,7 +171,23 @@ Check that both containers run:
 docker compose ps
 ```
 
-[FILL IN: variant with the Docker Hub image `marin971/hotel-app:1.0`]
+#### Variant: start with the Docker Hub image
+The submission image is on Docker Hub, so the app can also start without building it from the source code:
+```
+docker compose pull hotel-app
+docker compose up -d --no-build
+```
+- `pull` downloads `marin971/hotel-app:1.0` from Docker Hub. Docker takes the platform of the computer (linux/amd64 or linux/arm64)
+- `--no-build` starts the downloaded image instead of building the folder `hotel-app/`
+- The `.env` file from 3.3 is still needed, the database and the start accounts work the same way
+
+Check that the image comes from Docker Hub:
+```
+docker image inspect marin971/hotel-app:1.0 --format "{{index .RepoDigests 0}}"
+```
+The answer `marin971/hotel-app@sha256:...` is the digest of the image on Docker Hub.
+
+![Started with the Docker Hub image: both containers run, the image has the digest from Docker Hub](Images/fp_dockerhub_01_run.png)
 
 ### 3.5 Stop
 | Command | Effect |
@@ -225,7 +244,19 @@ The admin signs in and lands on `/admin`. The page shows all rooms in a table an
 
 ![Room 103 deleted](Images/fp_admin_05.png)
 ### 4.4 Receptionist
-[FILL IN Sean]
+The receptionist signs in with the start account from `.env` (`APP_RECEPTION_*`) and lands on `/reception`. The page shows the reservations of all customers in one table, earliest check-in first, with customer, room, guests, dates, nights, total price and status.
+
+- Confirm or cancel: choose the new status in the row and click "Save". A new booking of a customer starts as `PENDING`, the receptionist sets it to `CONFIRMED` or `CANCELLED`. A cancelled reservation can be opened again (`PENDING` or `CONFIRMED`) only if the room is still free for its dates.
+- Change dates: enter the new check-in and check-out in the row, then "Change dates". The same room must be free for the new dates, otherwise the old dates stay and a message is shown. A cancelled reservation has no date fields: open it again first.
+- Every change shows a message above the table. Empty or wrong values show a message, not an error page.
+
+![All reservations of the customers anna and ben, earliest check-in first](Images/fp_reception_01_list.png)
+
+![Reservation 1 confirmed](Images/fp_reception_02_confirmed.png)
+
+![New dates of reservation 3 overlap reservation 1 in room 101: the old dates stay](Images/fp_reception_03_dates_error.png)
+
+![Reservation 3 moved to free dates](Images/fp_reception_04_dates_changed.png)
 ### 4.5 Error Pages
 The application shows its own error page instead of the Whitelabel page. It shows only the status and a fixed text (PR #73).
 
@@ -248,4 +279,4 @@ The application shows its own error page instead of the Whitelabel page. It show
 - The room number of an existing room cannot be changed
 - Success and error messages look the same (no colours)
 - The capacity of a room can be lowered below the number of guests of an existing reservation (found in the review of #72)
-- [FILL IN after cross test]
+- Cross test on 02.12. with a fresh database (`docker compose down -v`) and the Docker Hub image `marin971/hotel-app:1.0`: all pages of the three roles worked as described in section 4, also the 403 and 404 pages, and the data stayed after `docker compose down` and a new start. The capacity limit above is still there, no new problems were found
