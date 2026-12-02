@@ -196,7 +196,19 @@ docker compose ps
 
 ![Start page of the receptionist /reception](Images/fp_patrick_06_reception_start.png)
 ### 4.2 Customer
-[FILL IN Marin]
+A new account is always a customer. After sign-in the customer lands on `/customer` and has two pages: "Search rooms" and "My reservations". A customer only sees and changes his own reservations.
+
+- Search rooms: enter check-in, check-out and the number of guests, then "Search". The list shows only rooms that are big enough and free in the whole period, cheapest first, with the price per night and the total price. Check-in in the past or check-out not after check-in is rejected with a message.
+- Book: "Book" in the row of a room. The reservation is saved with the status `PENDING` until the reception confirms it. The room no longer appears in a search for the same nights, so a room cannot be booked twice (also not at the same time: the room row is locked while booking).
+- My reservations: all own reservations with room, dates, nights, total price and status.
+- Change dates: new check-in and check-out in the row, then "Change dates". The same room must be free for the new dates, otherwise the old dates stay and a message is shown.
+- Cancel: "Cancel" in the row. The status becomes `CANCELLED` and the room is free again for other customers. A cancelled reservation cannot be changed.
+
+![Search for 2 guests: only free rooms that are big enough, with the total price](Images/fp_customer_01_search.png)
+
+![After "Book": room 102 is booked with the status PENDING](Images/fp_customer_02_booked.png)
+
+![Room 102 moved by one day, room 201 cancelled](Images/fp_customer_03_changed_cancelled.png)
 ### 4.3 Administrator
 The admin signs in and lands on `/admin`. The page shows all rooms in a table and a form to add a room.
 
