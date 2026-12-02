@@ -15,11 +15,6 @@ public class HomeController {
         return "redirect:" + SecurityConfig.startPage(authentication);
     }
 
-    @GetMapping("/reception")
-    public String reception() {
-        return "reception";
-    }
-
     @GetMapping("/customer")
     public String customer() {
         return "customer";
