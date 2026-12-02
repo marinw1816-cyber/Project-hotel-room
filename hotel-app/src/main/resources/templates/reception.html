@@ -7,6 +7,54 @@
 <main>
     <h1>Reception</h1>
     <p>View and change the reservations.</p>
+    <!-- Messages from ReceptionController after a redirect -->
+    <p th:if="${success}" th:text="${success}">Done</p>
+    <p th:if="${error}" th:text="${error}">Error</p>
+
+    <p th:if="${reservations.isEmpty()}">There are no reservations yet.</p>
+    <table th:unless="${reservations.isEmpty()}">
+        <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Room</th>
+            <th>Guests</th>
+            <th>Check-in</th>
+            <th>Check-out</th>
+            <th>Nights</th>
+            <th>Total price</th>
+            <th>Status</th>
+            <th>Change dates</th>
+        </tr>
+        <tr th:each="r : ${reservations}">
+            <td th:text="${r.reservationId}">1</td>
+            <td th:text="${r.customer.username}">anna</td>
+            <td th:text="${r.room.roomNumber}">101</td>
+            <td th:text="${r.guests}">2</td>
+            <td th:text="${r.checkIn}">2026-12-01</td>
+            <td th:text="${r.checkOut}">2026-12-04</td>
+            <td th:text="${r.nights()}">3</td>
+            <td th:text="${r.totalPrice()}">270.00</td>
+            <td>
+                <!-- th:action adds the CSRF token -->
+                <form th:action="@{/reception/reservations/{reservationId}/status(reservationId=${r.reservationId})}" method="post">
+                    <select name="status">
+                        <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"
+                                th:selected="${s == r.status}">PENDING</option>
+                    </select>
+                    <button type="submit">Save</button>
+                </form>
+            </td>
+            <td>
+                <!-- A cancelled reservation cannot be changed; open it again first -->
+                <form th:if="${r.status.name() != 'CANCELLED'}"
+                      th:action="@{/reception/reservations/{reservationId}/dates(reservationId=${r.reservationId})}" method="post">
+                    <input type="date" name="checkIn" th:value="${r.checkIn}" required>
+                    <input type="date" name="checkOut" th:value="${r.checkOut}" required>
+                    <button type="submit">Change dates</button>
+                </form>
+            </td>
+        </tr>
+    </table>
 </main>
 </body>
 </html>
