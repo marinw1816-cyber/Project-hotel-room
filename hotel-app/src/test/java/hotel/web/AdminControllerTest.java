@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import hotel.app.HotelApplication;
 import hotel.reservation.ReservationRepository;
 import hotel.reservation.ReservationService;
+import hotel.reservation.ReservationStatus;
 import hotel.room.RoomEntity;
 import hotel.room.RoomRepository;
 import hotel.user.UserRepository;
@@ -134,6 +135,31 @@ class AdminControllerTest {
         RoomEntity stored = rooms.findById(101).orElseThrow();
         assertEquals(3, stored.getCapacity());
         assertEquals(0, new BigDecimal("95.50").compareTo(stored.getPricePerNight()));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void capacityBelowGuestsOfAReservationShowsErrorAndCapacityStays() throws Exception {
+        LocalDate checkIn = LocalDate.now().plusDays(10);
+        reservationService.book("anna", 101, checkIn, checkIn.plusDays(2), 2);
+
+        mvc.perform(post("/admin/rooms/101").with(csrf()).param("capacity", "1").param("pricePerNight", "80.00"))
+                .andExpect(redirectedUrl("/admin"))
+                .andExpect(flash().attribute("error", containsString("capacity cannot be lower")));
+        assertEquals(2, rooms.findById(101).orElseThrow().getCapacity());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void capacityCanBeLoweredWhenTheReservationIsCancelled() throws Exception {
+        LocalDate checkIn = LocalDate.now().plusDays(10);
+        long id = reservationService.book("anna", 101, checkIn, checkIn.plusDays(2), 2).getReservationId();
+        reservationService.changeStatus(id, ReservationStatus.CANCELLED);
+
+        mvc.perform(post("/admin/rooms/101").with(csrf()).param("capacity", "1").param("pricePerNight", "80.00"))
+                .andExpect(redirectedUrl("/admin"))
+                .andExpect(flash().attribute("success", containsString("Room 101 changed")));
+        assertEquals(1, rooms.findById(101).orElseThrow().getCapacity());
     }
 
     @Test
