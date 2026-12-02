@@ -23,6 +23,20 @@ public interface ReservationRepository extends JpaRepository<ReservationEntity, 
     /** True if the room has at least one reservation (then it cannot be deleted). */
     boolean existsByRoomRoomNumber(Integer roomNumber);
 
+    /**
+     * Most guests of one active reservation of the room that is not over yet (check-out after today),
+     * 0 if there is none. The admin cannot lower the capacity below this number.
+     */
+    @Query("""
+            select coalesce(max(r.guests), 0) from ReservationEntity r
+            where r.room.roomNumber = :roomNumber
+              and r.status <> :cancelled
+              and r.checkOut > :today
+            """)
+    int maxGuestsOfOpenReservations(@Param("roomNumber") Integer roomNumber,
+                                    @Param("today") LocalDate today,
+                                    @Param("cancelled") ReservationStatus cancelled);
+
     /** Rooms that are big enough and have no active reservation in the period, cheapest first. */
     @Query("""
             select room from RoomEntity room

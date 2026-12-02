@@ -1,7 +1,9 @@
 package hotel.room;
 
 import hotel.reservation.ReservationRepository;
+import hotel.reservation.ReservationStatus;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.data.domain.Sort;
@@ -13,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * Errors, like in ReservationService:
  * IllegalArgumentException = invalid values (room number, capacity, price),
- * IllegalStateException = not possible now (room number exists, room has reservations),
+ * IllegalStateException = not possible now (room number exists, room has reservations,
+ *                         capacity lower than the guests of a reservation),
  * NoSuchElementException = room not found.
  */
 @Service
@@ -53,10 +56,20 @@ public class RoomService {
         return rooms.saveAndFlush(new RoomEntity(roomNumber, capacity, pricePerNight));
     }
 
-    /** Changes capacity and price. The room number is never changed. */
+    /**
+     * Changes capacity and price. The room number is never changed.
+     * The capacity cannot be lower than the guests of an active reservation that is not over yet.
+     */
     public RoomEntity update(int roomNumber, Integer capacity, BigDecimal pricePerNight) {
-        RoomEntity room = find(roomNumber);
+        // write lock, like in delete: no booking of this room can slip in between the check and the change
+        RoomEntity room = rooms.findByIdForUpdate(roomNumber)
+                .orElseThrow(() -> new NoSuchElementException("Room " + roomNumber + " not found"));
         validate(capacity, pricePerNight);
+        int maxGuests = reservations.maxGuestsOfOpenReservations(roomNumber, LocalDate.now(), ReservationStatus.CANCELLED);
+        if (capacity < maxGuests) {
+            throw new IllegalStateException("Room " + roomNumber + " has a reservation for " + maxGuests
+                    + " guests, the capacity cannot be lower");
+        }
         room.setCapacity(capacity);
         room.setPricePerNight(pricePerNight);
         return rooms.saveAndFlush(room);
