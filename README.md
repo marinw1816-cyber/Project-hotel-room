@@ -84,7 +84,7 @@ Full guide with all roles: User Manual, section 3.
 
 ## Docker Hub
 
-Submission image: `marin971/hotel-app:1.0`
+Submission image: `marin971/hotel-app:1.0` (linux/amd64 and linux/arm64)
 
 ## How we work
 
